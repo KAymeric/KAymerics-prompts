@@ -39,7 +39,7 @@ Board columns are values of the `State` field. The user's column names map to th
 
 1. Read the ticket and take the State field's possible values.
 2. Use the mapping above; for any other column, match it against the values ignoring case and accents. If the value is not among the ticket's possible values, or nothing / several match, ask the user which value to use.
-3. If the ticket is already in that state, do nothing. Otherwise apply `State <value>` (wrap a multi-word value in braces: `State {To Verify}`).
+3. If the ticket is already in that state, do nothing. Otherwise apply `State <value>`, without braces even for a multi-word value (`State To Verify`; braces are rejected with HTTP 400).
 4. Read it again to check the new state, and report it.
 
 ## Add the user as assignee
