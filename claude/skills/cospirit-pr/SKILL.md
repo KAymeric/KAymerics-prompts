@@ -102,4 +102,8 @@ Never skip this, even when other steps (edits, cross-references) follow.
 
 ## 8. YouTrack ticket
 
-Once the PR(s) are created, ask the user whether to move the ticket to the "À vérifier" column. Only on a yes, do it with the `cospirit-youtrack` skill (State change only: never touch the ticket's content, title, tags or assignees).
+Once the PR(s) are created, without asking, using the `cospirit-youtrack` skill:
+- move the ticket to the "À vérifier" column;
+- make sure the user is among its assignees, and add them if not (never remove anyone).
+
+Never touch the ticket's content, title or tags. Report the resulting State and Assignee in the final message.
