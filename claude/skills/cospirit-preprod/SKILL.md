@@ -64,6 +64,14 @@ For each ticket, in the given order:
 
 If any were added, tell the user which ones and propose to run `make development@migrations.apply` in the project(s) concerned. Run it only if the user says yes; never run it on your own.
 
+**Linters.** Once every ticket is merged (and before asking the user to test and push), run the linters on the preprod branch of each project that received merges, using only the check targets (never the ones that fix files):
+- `cospirit-api`: `make development@cs.php-cs-fixer.diff`
+- `lc-spirit`: `make development@cs-fixer.diff` and `make development@phpstan`
+- `back-office`: `make development@cs.lint` and `make development@cs.type-check`
+- `cockpit`, `ml-spirit`: `make development@cs.lint`
+
+If a target is missing or fails to start (container not running...), say so instead of skipping it silently. If a linter reports errors, show them to the user (project, file, error) and do not fix them yourself: wait for their decision. Report the linter results in the message where you hand over for testing.
+
 When every ticket is merged: **do not push**. Give the user the list of merged PRs per project and pause: they test, then push. Wait until they say it is pushed (check `git status` / `git log origin/<preprod branch>..<preprod branch>` is empty).
 
 ## Phase 2 - Update the preprod PR descriptions (after the user pushed)
