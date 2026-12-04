@@ -34,7 +34,7 @@ const PR_ICON = '⎇'
 const PR_COLOR = '#3fb950'
 // In the red section: changes requested on the PR; a Recette KO ticket's dot is pink
 const PR_CHANGES_COLOR = '#f85149'
-const RECETTE_KO_COLOR = '#f778ba'
+const RECETTE_KO_COLOR = '#db2777'
 const PR_COMMENTED_COLOR = '#f0883e'
 
 const board = atom({ plugin: 'pr-tracker', key: 'board' } as const, { tickets: [] }, {
