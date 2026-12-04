@@ -32,9 +32,9 @@ const DOT_COLOR: Record<Status, string> = {
 // Panes take no Svg inside a Link, so the PR icon is a glyph
 const PR_ICON = '⎇'
 const PR_COLOR = '#3fb950'
-// In the red section: changes requested on the PR, or the ticket is Recette KO
+// In the red section: changes requested on the PR; a Recette KO ticket's dot is pink
 const PR_CHANGES_COLOR = '#f85149'
-const PR_RECETTE_KO_COLOR = '#f778ba'
+const RECETTE_KO_COLOR = '#f778ba'
 const PR_COMMENTED_COLOR = '#f0883e'
 
 const board = atom({ plugin: 'pr-tracker', key: 'board' } as const, { tickets: [] }, {
@@ -524,7 +524,14 @@ export const register: Register = on => {
       if (ticket.status !== 'ko') return PR_COLOR
       if (pr.status === 'ko') return pr.hasChangesRequested ? PR_CHANGES_COLOR : PR_COMMENTED_COLOR
 
-      return ticket.isKo ? PR_RECETTE_KO_COLOR : PR_COLOR
+      return PR_COLOR
+    }
+
+    const dotColor = (ticket: Ticket) => {
+      if (ticket.isKo) return RECETTE_KO_COLOR
+      if (ticket.status === 'ok' && ticket.needsStaging) return STAGING_COLOR
+
+      return DOT_COLOR[ticket.status]
     }
 
     const prLink = (ticket: Ticket, pr: Pr) => (
@@ -545,7 +552,7 @@ export const register: Register = on => {
         borderStyle="round"
         borderDimColor
       >
-        <Text color={ticket.status === 'ok' && ticket.needsStaging ? STAGING_COLOR : DOT_COLOR[ticket.status]}>●</Text>
+        <Text color={dotColor(ticket)}>●</Text>
         <Box flexDirection="row" gap={1} flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
           <Box flexShrink={isWide ? 0 : 1} minWidth={0} overflow="hidden">
             {ticket.url ? (

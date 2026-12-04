@@ -1,1 +1,1 @@
-{ "name": "pr-tracker", "version": "0.3.1", "description": "Side pane listing my open Cospirit PRs grouped by YouTrack ticket", "types": "./types/index.d.ts" }
+{ "name": "pr-tracker", "version": "0.3.2", "description": "Side pane listing my open Cospirit PRs grouped by YouTrack ticket", "types": "./types/index.d.ts" }

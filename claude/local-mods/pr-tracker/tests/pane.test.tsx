@@ -71,7 +71,7 @@ test('the dot takes the ticket status color', async ($, on) => {
   seed(on)
   const ui = await $.ui.mount({ ...pane(30), surface: 'desktop' })
   const dots = await ui.findAll({ type: 'Text', text: /^●$/ })
-  expect(dots.map((dot: any) => dot.props.color)).toEqual(['#f85149', '#8b949e'])
+  expect(dots.map((dot: any) => dot.props.color)).toEqual(['#f778ba', '#8b949e'])
   await ui.unmount()
 })
 
@@ -85,11 +85,11 @@ test('sections in order, only the unfolded ones show their cards', async ($, on)
   await ui.unmount()
 })
 
-test('red section: PR icon red on changes requested, orange on comments, pink on Recette KO', async ($, on) => {
+test('red section: PR icon red on changes requested, orange on comments, dot pink on Recette KO', async ($, on) => {
   seed(on)
   const ui = await $.ui.mount({ ...pane(30), surface: 'desktop' })
   const icons = await ui.findAll({ type: 'Text', text: /^⎇$/ })
-  expect(icons.map((icon: any) => icon.props.color)).toEqual(['#f85149', '#f0883e', '#f778ba', '#3fb950'])
+  expect(icons.map((icon: any) => icon.props.color)).toEqual(['#f85149', '#f0883e', '#3fb950', '#3fb950'])
   await ui.unmount()
 })
 

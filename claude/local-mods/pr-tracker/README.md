@@ -4,7 +4,7 @@ Side pane listing my open Cospirit PRs (`author:@me org:cospirit`), one card per
 
 - Sections: À corriger (red, unfolded), En cours (orange), Validées (green), Brouillons (grey).
 - Card: status dot, ticket id linked to YouTrack (branch name for a PR without ticket), ticket title once the pane is wider than a third of the window, one PR icon per PR (short repo name above when several).
-- Red: a change request still standing (reviewer neither approved since nor re-requested), a comment-only review since the last approval, or the `Recette KO` tag. Tickets assigned to me and tagged Recette KO show even when their PRs are merged (or with no PR at all). PR icon red (changes), orange (comments), pink (Recette KO).
+- Red: a change request still standing (reviewer neither approved since nor re-requested), a comment-only review since the last approval, or the `Recette KO` tag. Tickets assigned to me and tagged Recette KO show even when their PRs are merged (or with no PR at all). PR icon red (changes) or orange (comments); a Recette KO ticket gets a pink dot.
 - Green: 2+ approvals including a senior (jbdz, Jagagon, lotholf), no open thread newer than the last approval.
 - Blue (in Validées): a PR has commits missing from `preprod` (latest `release/*` for lc-spirit), matched by message + author date, not hash.
 - Push notification (Remote Control) when a new ticket lands in À corriger.
