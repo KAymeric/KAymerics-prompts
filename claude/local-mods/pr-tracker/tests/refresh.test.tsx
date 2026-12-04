@@ -55,3 +55,22 @@ test('a board another session refreshes is shown, not fetched again', async ($, 
   expect(searches).toHaveLength(0)
   await ui.unmount()
 })
+
+test('a claim this conversation left before a reload is taken over at once', async ($, on) => {
+  const clock = mock.clock(on, { now: 1_000_000 })
+  const files = new Map<string, string>()
+  files.set(
+    '/home/me/.cache/pr-tracker/board.json',
+    JSON.stringify({ shape: 'board-10', board: { tickets: [], fetchedAt: 999_000, refreshingSince: 999_500, refresher: 'me' } }),
+  )
+  on('state.get', { key: 'session' }, () => ({ value: { value: { shape: 'session-1', value: 'me' }, version: 1 } }))
+  const searches = world(on, files)
+  const ui = await $.ui.mount(PANE as any)
+  const pressed = ui.press({ key: 'refresh' })
+  await clock.advance(2_000)
+  await pressed
+  await clock.settle()
+  expect(searches).toHaveLength(1)
+  expect(JSON.parse(files.get('/home/me/.cache/pr-tracker/board.json') ?? '{}').board.refresher).toBeUndefined()
+  await ui.unmount()
+})

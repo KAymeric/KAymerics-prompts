@@ -383,9 +383,23 @@ async function notifyNewToFix($: EngineInterface, before: Board, after: Board): 
 // read the file on each tick
 const TICK_MS = 20_000
 const SHARED_SHAPE = 'board-10'
-const SESSION = crypto.randomUUID()
-// A refresh left marked by a session that died or reloaded mid-way stops blocking after this
-const STALE_REFRESH_MS = 3 * 60 * 1000
+// A refresh left marked by a closed session stops blocking after this
+const STALE_REFRESH_MS = 2 * 60 * 1000
+
+// This conversation's id in the shared file: kept in $.state so a hot reload
+// keeps it, and knows a claim of its own that no refresh of this module runs
+// was cut short by the reload
+const session = atom({ plugin: 'pr-tracker', key: 'session' } as const, '', { shape: 'session-1' })
+let isRefreshing = false
+
+async function sessionId($: EngineInterface): Promise<string> {
+  const id = await read($, session)
+  if (id !== '') return id
+  const fresh = crypto.randomUUID()
+  await update($, session, previous => (previous === '' ? fresh : previous))
+
+  return read($, session)
+}
 // Time for a concurrent claim to land before checking whose it is
 const CLAIM_SETTLE_MS = 1500
 
@@ -425,16 +439,29 @@ async function syncFromShared($: EngineInterface): Promise<Board | undefined> {
 // Runs a refresh unless another session runs one, or, when not forced, the
 // shared board is younger than REFRESH_MS
 async function refresh($: EngineInterface, isForced: boolean): Promise<void> {
+  if (isRefreshing) return
+  const me = await sessionId($)
   const now = await $.clock.now()
   const before = (await readShared($)) ?? (await read($, board))
-  if (before.refreshingSince !== undefined && now - before.refreshingSince < STALE_REFRESH_MS) return
+  const isOwnDeadClaim = before.refresher === me
+  const isRunningElsewhere =
+    before.refreshingSince !== undefined && now - before.refreshingSince < STALE_REFRESH_MS && !isOwnDeadClaim
+  if (isRunningElsewhere) return
   if (!isForced && before.fetchedAt !== undefined && now - before.fetchedAt < REFRESH_MS) return
-  await writeShared($, { ...before, refreshingSince: now, refresher: SESSION })
-  await $.clock.sleep(CLAIM_SETTLE_MS)
-  const claimed = await readShared($)
-  if (claimed !== undefined && claimed.refresher !== SESSION) return
-  await syncFromShared($)
+  isRefreshing = true
+  try {
+    await writeShared($, { ...before, refreshingSince: now, refresher: me })
+    await $.clock.sleep(CLAIM_SETTLE_MS)
+    const claimed = await readShared($)
+    if (claimed !== undefined && claimed.refresher !== me) return
+    await syncFromShared($)
+    await runRefresh($, before)
+  } finally {
+    isRefreshing = false
+  }
+}
 
+async function runRefresh($: EngineInterface, before: Board): Promise<void> {
   let after: Board
   try {
     const fresh = await fetchBoard($)
@@ -446,6 +473,13 @@ async function refresh($: EngineInterface, isForced: boolean): Promise<void> {
   }
   await writeShared($, after)
   await syncFromShared($)
+}
+
+// A conversation closed mid-refresh hands it back at once
+async function releaseClaim($: EngineInterface): Promise<void> {
+  const shared = await readShared($)
+  if (shared?.refresher !== (await sessionId($)) || shared.refreshingSince === undefined) return
+  await writeShared($, { ...shared, refreshingSince: undefined, refresher: undefined })
 }
 
 async function tick($: EngineInterface): Promise<void> {
@@ -462,6 +496,12 @@ export const register: Register = on => {
     $.clock.every(TICK_MS, () => void tick($))
 
     return started
+  })
+
+  on('session.end', async ($, e, next) => {
+    await releaseClaim($).catch(() => undefined)
+
+    return next(e)
   })
 
   on('command.run', { command: 'prs' }, async $ => {

@@ -8,6 +8,6 @@ export type Board = { tickets: Ticket[]; fetchedAt?: number; error?: string; ref
 
 declare module 'claude-code' {
   interface PluginState {
-    'pr-tracker': { board: Shaped<Board>; expanded: Shaped<Status[]> }
+    'pr-tracker': { board: Shaped<Board>; expanded: Shaped<Status[]>; session: Shaped<string> }
   }
 }
