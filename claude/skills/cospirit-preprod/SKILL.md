@@ -12,7 +12,7 @@ description: Put YouTrack tickets / PRs into preprod on Cospirit projects (githu
 - Projects concerned: `lc-spirit`, `back-office`, `cospirit-api`, `cockpit`, `ml-spirit` (local clones in `<config: projects_dir>/<repo>`).
 - Never resolve a merge conflict yourself.
 - Never close, merge (on GitHub) or approve a PR: feature PRs are only merged locally into the preprod branch for testing; they are merged into their base branch later by the team.
-- Never push. The user tests and pushes.
+- Never push before the user has tested and validated. Once they validate, push the preprod branch yourself with `git push --no-verify` (only the preprod branch, never another branch, never `--force`).
 - **Never execute the SQL queries yourself**, on any database (no PhpStorm SQL tool, no `psql`, no `docker compose exec ... psql`, nothing). You only write them into the PR descriptions and the PhpStorm console; the user runs them.
 - No Claude attribution anywhere.
 
@@ -64,7 +64,7 @@ For each ticket, in the given order:
 
 If any were added, tell the user which ones and propose to run `make development@migrations.apply` in the project(s) concerned. Run it only if the user says yes; never run it on your own.
 
-**Linters.** Once every ticket is merged (and before asking the user to test and push), run the linters on the preprod branch of each project that received merges, using only the check targets (never the ones that fix files):
+**Linters.** Once every ticket is merged (and before asking the user to test), run the linters on the preprod branch of each project that received merges, using only the check targets (never the ones that fix files):
 - `cospirit-api`: `make development@cs.php-cs-fixer.diff`
 - `lc-spirit`: `make development@cs-fixer.diff` and `make development@phpstan`
 - `back-office`: `make development@cs.lint` and `make development@cs.type-check`
@@ -72,9 +72,9 @@ If any were added, tell the user which ones and propose to run `make development
 
 If a target is missing or fails to start (container not running...), say so instead of skipping it silently. If a linter reports errors, show them to the user (project, file, error) and do not fix them yourself: wait for their decision. Report the linter results in the message where you hand over for testing.
 
-When every ticket is merged: **do not push**. Give the user the list of merged PRs per project and pause: they test, then push. Wait until they say it is pushed (check `git status` / `git log origin/<preprod branch>..<preprod branch>` is empty).
+When every ticket is merged: **do not push yet**. Give the user the list of merged PRs per project and pause so they can test. Wait for their validation, then in each project that received merges, on the preprod branch, run `git push --no-verify` and check `git log origin/<preprod branch>..<preprod branch>` is empty. If a push is rejected (e.g. the remote moved), stop and tell the user: never force-push, never pull/rebase on your own.
 
-## Phase 2 - Update the preprod PR descriptions (after the user pushed)
+## Phase 2 - Update the preprod PR descriptions (after the push)
 
 For each project that received merges, edit its preprod PR body (`gh pr view <n> -R cospirit/<repo> --json body -q .body` → edit a file in the scratchpad → `gh pr edit <n> -R cospirit/<repo> --body-file <file>`). Change only what follows, keep everything else byte for byte.
 
@@ -97,7 +97,7 @@ If queries were added in Phase 2, create a new PhpStorm database console with on
 
 ## Phase 4 - Wrap-up
 
-- Move each ticket actually put into preprod to the "En recette" column with the `cospirit-youtrack` skill, without asking. State change only: never add the user (or anyone) as assignee, never touch the ticket's content, title or tags. Report which tickets were moved (and any that failed).
+- Move each ticket actually put into preprod to the "En recette" column with the `cospirit-youtrack` skill, without asking. State change only: never add the user (or anyone) as assignee, never touch the ticket's content or title. Tags: if the ticket has the `Recette KO` tag, remove it (with the `cospirit-youtrack` skill); never touch any other tag. Report which tickets were moved and which had `Recette KO` removed (and any that failed).
 - Open each preprod PR that was modified in the user's browser: `gh pr view <n> -R cospirit/<repo> --web`.
 - Give the user the list of merged PRs, grouped by ticket then project, with full URLs.
 - If a console was created, tell the user its name and path, and that it appears in PhpStorm under *Scratches and Consoles > Database Consoles > <data source>* so they can open it.

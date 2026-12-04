@@ -11,7 +11,7 @@ description: Read or update a Cospirit YouTrack ticket through the REST API (htt
 ## Absolute rules
 
 - **The token is secret.** Never print, echo, log, copy or commit it, never put it in a file, a variable shown in output, a URL or an env var in `~/.claude`. Only ever use it inline as `$(cat ~/.config/youtrack/token)` inside the curl header, so the command never contains its value.
-- **Never modify a ticket's content (description, comments, attachments), title (summary) or tags.** Nothing else than what the rules below allow: moving it to a column (State) and adding the user as assignee, each only when the user's rules or answer call for it.
+- **Never modify a ticket's content (description, comments, attachments), title (summary) or tags.** Nothing else than what the rules below allow: moving it to a column (State), adding the user as assignee, and removing the `Recette KO` tag, each only when the user's rules or answer call for it (the `Recette KO` removal is called for when a ticket is put into preprod). Never add a tag, never remove any other tag.
 - Never remove anyone from the assignees, never change other fields.
 
 ## Calls
@@ -48,3 +48,10 @@ Board columns are values of the `State` field. The user's column names map to th
 2. If the user (`users/me` login) is already in it, do nothing.
 3. Otherwise apply `add <field name> me` for a multi-value field, `<field name> me` only if the field is single-value **and empty** (never replace someone else: ask the user instead).
 4. Read it again to check, and report it.
+
+## Remove the `Recette KO` tag
+
+1. Read the ticket's tags: `curl -sf -H "$AUTH" -H 'Accept: application/json' "$YT/issues/<id>?fields=idReadable,tags(id,name)"`.
+2. If no tag is named exactly `Recette KO` (case-insensitive), do nothing.
+3. Otherwise remove only that one by its id: `curl -sf -H "$AUTH" -X DELETE "$YT/issues/<id>/tags/<tag id>"`.
+4. Read the tags again to check it is gone, and report it.

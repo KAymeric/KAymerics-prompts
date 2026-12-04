@@ -36,5 +36,5 @@ Pushing to this repo (and only this one) is allowed without restriction: always 
 
 Always use the `cospirit-youtrack` skill (`~/.claude/skills/cospirit-youtrack/SKILL.md`) to read or update a ticket. The API token is in `~/.config/youtrack/token`, created by me.
 - The token is secret: never print, log, copy or commit it, never store it anywhere else (in particular nothing under `~/.claude`, which is synced to KAymerics-prompts). Never ask me to paste it in the chat.
-- Never modify a ticket's content (description, comments, attachments), title or tags.
+- Never modify a ticket's content (description, comments, attachments), title or tags. Only exception: remove the `Recette KO` tag when putting a ticket into preprod (see `cospirit-preprod`).
 - When I give you a new YouTrack ticket to work on, ask me whether to add me to its assignees (skip the question if I already am one).
