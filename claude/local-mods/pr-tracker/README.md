@@ -10,4 +10,10 @@ Side pane listing my open Cospirit PRs (`author:@me org:cospirit`), one card per
 - Push notification (Remote Control) when a new ticket lands in À corriger.
 - Several conversations open at once share one board in `~/.cache/pr-tracker/board.json`: the one that claims a refresh there fetches and notifies, the others re-read the file every 20 s.
 
-Needs `gh` logged in and the YouTrack token in `~/.config/youtrack/token` (read inline by the shell, never by the module). `/prs` reopens the pane.
+`/prs` reopens the pane.
+
+## Requirements
+
+- **GitHub CLI** (`gh`) installed and logged in (`gh auth login`) with access to the `cospirit` organization.
+- **A YouTrack API token** in `~/.config/youtrack/token` (YouTrack → Profile → Account Security → New token). It is read inline by the shell for each call, never by the module, and never written anywhere else. Without it the pane still lists the PRs, but shows no ticket titles and no Recette KO tickets.
+  The [`cospirit-youtrack` skill](https://github.com/KAymeric/KAymerics-prompts/tree/main/claude/skills/cospirit-youtrack) is recommended: it uses the same token file and lets Claude read tickets and move them between columns.
