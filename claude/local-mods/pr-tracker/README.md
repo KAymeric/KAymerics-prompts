@@ -8,5 +8,6 @@ Side pane listing my open Cospirit PRs (`author:@me org:cospirit`), one card per
 - Green: 2+ approvals including a senior (jbdz, Jagagon, lotholf), no open thread newer than the last approval.
 - Blue (in Validées): a PR has commits missing from `preprod` (latest `release/*` for lc-spirit), matched by message + author date, not hash.
 - Push notification (Remote Control) when a new ticket lands in À corriger.
+- Several conversations open at once share one board in `~/.cache/pr-tracker/board.json`: the one that claims a refresh there fetches and notifies, the others re-read the file every 20 s.
 
 Needs `gh` logged in and the YouTrack token in `~/.config/youtrack/token` (read inline by the shell, never by the module). `/prs` reopens the pane.

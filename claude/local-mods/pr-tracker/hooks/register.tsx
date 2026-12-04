@@ -345,26 +345,79 @@ async function notifyNewToFix($: EngineInterface, before: Board, after: Board): 
   await $.tool.call({ tool: 'PushNotification', message, status: 'proactive' }).catch(() => undefined)
 }
 
-// A refresh left marked by a reload that cut it short no longer blocks after this
+// Every open conversation runs this mod: they share one board in a file, and
+// only the one that claims a refresh there runs it and notifies; the others
+// read the file on each tick
+const TICK_MS = 20_000
+const SHARED_SHAPE = 'board-10'
+const SESSION = crypto.randomUUID()
+// A refresh left marked by a session that died or reloaded mid-way stops blocking after this
 const STALE_REFRESH_MS = 3 * 60 * 1000
+// Time for a concurrent claim to land before checking whose it is
+const CLAIM_SETTLE_MS = 1500
 
-async function refresh($: EngineInterface): Promise<void> {
+async function sharedDir($: EngineInterface): Promise<string> {
+  return `${(await $.env.get('HOME')) ?? '/tmp'}/.cache/pr-tracker`
+}
+
+async function readShared($: EngineInterface): Promise<Board | undefined> {
+  try {
+    const path = `${await sharedDir($)}/board.json`
+    if (!(await $.fs.exists(path))) return undefined
+    const file = JSON.parse(String(await $.fs.read(path)))
+
+    // A board an older version of the mod wrote is ignored
+    return file.shape === SHARED_SHAPE ? file.board : undefined
+  } catch {
+    // Read while another session was writing it
+    return undefined
+  }
+}
+
+async function writeShared($: EngineInterface, shared: Board): Promise<void> {
+  const dir = await sharedDir($)
+  await $.process.run(['mkdir', '-p', dir])
+  await $.fs.write(`${dir}/board.json`, JSON.stringify({ shape: SHARED_SHAPE, board: shared }))
+}
+
+async function syncFromShared($: EngineInterface): Promise<Board | undefined> {
+  const shared = await readShared($)
+  if (shared === undefined) return undefined
+  const local = await read($, board)
+  if (JSON.stringify(local) !== JSON.stringify(shared)) await update($, board, () => shared)
+
+  return shared
+}
+
+// Runs a refresh unless another session runs one, or, when not forced, the
+// shared board is younger than REFRESH_MS
+async function refresh($: EngineInterface, isForced: boolean): Promise<void> {
   const now = await $.clock.now()
-  const before = await read($, board)
+  const before = (await readShared($)) ?? (await read($, board))
   if (before.refreshingSince !== undefined && now - before.refreshingSince < STALE_REFRESH_MS) return
-  await update($, board, previous => ({ ...previous, refreshingSince: now }))
+  if (!isForced && before.fetchedAt !== undefined && now - before.fetchedAt < REFRESH_MS) return
+  await writeShared($, { ...before, refreshingSince: now, refresher: SESSION })
+  await $.clock.sleep(CLAIM_SETTLE_MS)
+  const claimed = await readShared($)
+  if (claimed !== undefined && claimed.refresher !== SESSION) return
+  await syncFromShared($)
+
+  let after: Board
   try {
     const fresh = await fetchBoard($)
     if (!fresh.error) void notifyNewToFix($, before, fresh)
-    await update($, board, previous =>
-      // Keep the last good list on a failed fetch, with the error beside it
-      fresh.error
-        ? { ...previous, error: fresh.error, fetchedAt: fresh.fetchedAt, refreshingSince: undefined }
-        : fresh,
-    )
+    // Keep the last good list on a failed fetch, with the error beside it
+    after = fresh.error ? { tickets: before.tickets, error: fresh.error, fetchedAt: fresh.fetchedAt } : fresh
   } catch (error) {
-    await update($, board, previous => ({ ...previous, error: String(error), refreshingSince: undefined }))
+    after = { tickets: before.tickets, fetchedAt: before.fetchedAt, error: String(error) }
   }
+  await writeShared($, after)
+  await syncFromShared($)
+}
+
+async function tick($: EngineInterface): Promise<void> {
+  await syncFromShared($)
+  await refresh($, false)
 }
 
 export const register: Register = on => {
@@ -372,15 +425,15 @@ export const register: Register = on => {
     const started = await next(e)
     await $.command.register({ name: 'prs', description: 'Ouvre le panneau de suivi de mes PRs' })
     void $.ui.open({ id: PANE, title: TITLE })
-    void refresh($)
-    $.clock.every(REFRESH_MS, () => void refresh($))
+    void tick($)
+    $.clock.every(TICK_MS, () => void tick($))
 
     return started
   })
 
   on('command.run', { command: 'prs' }, async $ => {
     await $.ui.open({ id: PANE, title: TITLE })
-    void refresh($)
+    void tick($)
 
     return { text: 'Panneau des PRs ouvert.' }
   })
@@ -462,7 +515,7 @@ export const register: Register = on => {
               : `${tickets.length} tickets · ${new Date(fetchedAt).toLocaleTimeString('fr-FR')}`}
             {refreshingSince !== undefined && fetchedAt !== undefined ? ' · actualisation…' : ''}
           </Text>
-          <Button key="refresh" plain dimColor={refreshingSince === undefined} onPress={() => void refresh($)}>
+          <Button key="refresh" plain dimColor={refreshingSince === undefined} onPress={() => void refresh($, true)}>
             ↻
           </Button>
         </Box>

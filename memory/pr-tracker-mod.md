@@ -16,4 +16,5 @@ The user's "pr-tracker" mod (side pane "Mes PRs": one card per YouTrack ticket, 
 - a change request stands until that same reviewer approves (→ can be Validées) or is re-requested as reviewer (→ En cours); another reviewer's approval does not clear it;
 - comment-only reviews and unresolved threads only count if newer than the last approval;
 - green = 2+ approvals incl. a senior (jbdz, Jagagon, lotholf);
+- several open conversations share one board file `~/.cache/pr-tracker/board.json`; only the session that claims the refresh there fetches and sends the push notification (the user asked for one fetch/notification, all panes in sync);
 - blue (Validées) = a PR commit missing from preprod (latest release/* for lc-spirit), matched by message + author date because hashes differ after rebase/cherry-pick.
