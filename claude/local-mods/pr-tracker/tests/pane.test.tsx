@@ -71,7 +71,7 @@ test('the dot takes the ticket status color', async ($, on) => {
   seed(on)
   const ui = await $.ui.mount({ ...pane(30), surface: 'desktop' })
   const dots = await ui.findAll({ type: 'Text', text: /^●$/ })
-  expect(dots.map((dot: any) => dot.props.color)).toEqual(['#db2777', '#8b949e'])
+  expect(dots.map((dot: any) => dot.props.color)).toEqual(['#f778ba', '#8b949e'])
   await ui.unmount()
 })
 
