@@ -21,6 +21,14 @@ The user always provides the YouTrack ticket, e.g.:
 
 The ticket id is the first token (`lcspirit-1366`). If no ticket was given, ask for it.
 
+### NOYT: PR without a ticket
+
+When the user says the PR is `NOYT`, there is no YouTrack ticket: don't ask for one.
+- Title: `[NOYT] <commit message>`.
+- Body: remove the whole "Ticket YouTrack" section (heading and its `---` separator).
+- SQL: there is no ticket console to look for; only include the SQL worked on during this work (e.g. migrations).
+- Skip step 8 (YouTrack update).
+
 ## 1. Code review first
 
 Before creating anything, review the code that is about to go into the PR (`git diff <base>...HEAD`, plus uncommitted changes if any): bugs, regressions, security, leftovers (debug, dumps, commented code), missing migrations/translations, consistency with the surrounding code.
