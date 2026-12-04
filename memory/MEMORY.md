@@ -1,2 +1,3 @@
 - [usage-blueprint mod](usage-blueprint-mod.md) — where the usage band mod lives and how to update it
 - [No package install without confirmation](no-package-install-without-confirmation.md) — always ask before adding/installing any dependency
+- [pr-tracker mod](pr-tracker-mod.md) — PR/ticket side pane mod: location, update steps, status rules

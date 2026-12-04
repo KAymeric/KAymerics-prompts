@@ -1,11 +1,18 @@
 {
   "name": "local-mods",
-  "owner": { "name": "Aymeric Kreuzer" },
+  "owner": {
+    "name": "Aymeric Kreuzer"
+  },
   "plugins": [
     {
       "name": "usage-blueprint",
       "source": "./usage-blueprint",
       "description": "Live usage band: model, context tokens, 5-hour window, weekly limit and session cost"
+    },
+    {
+      "name": "pr-tracker",
+      "source": "./pr-tracker",
+      "description": "Side pane listing my open Cospirit PRs grouped by YouTrack ticket, with review and preprod status"
     }
   ]
 }

@@ -1,0 +1,1 @@
+{ "name": "pr-tracker", "version": "0.1.0", "description": "Side pane listing my open Cospirit PRs grouped by YouTrack ticket", "types": "./types/index.d.ts" }

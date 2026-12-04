@@ -1,0 +1,19 @@
+---
+name: pr-tracker-mod
+description: "Where the user's pr-tracker Claude Code mod (PR/ticket side pane) lives, how to update it, and the status rules they chose"
+metadata:
+  node_type: memory
+  type: project
+  originSessionId: dccca80e-bbc2-4344-aab4-b68fbd24db91
+  modified: 2026-12-04T14:43:21.400Z
+---
+
+The user's "pr-tracker" mod (side pane "Mes PRs": one card per YouTrack ticket, sections À corriger / En cours / Validées / Brouillons) is installed at user scope since 2026-12-04 from the local marketplace `local-mods` at `/home/aymeric/.claude/local-mods/pr-tracker/`, like [[usage-blueprint-mod]]. Its README lists the behaviour.
+
+**Why:** the user wants to follow all their Cospirit PRs and tickets live while working in Claude.
+
+**How to apply:** edit `~/.claude/local-mods/pr-tracker/`, bump `version` in its plugin.json, then `claude plugin marketplace update local-mods` and `claude plugin update pr-tracker@local-mods`; `claude plugin validate` and `claude plugin test` on the folder. Status rules the user settled on (non-obvious):
+- a change request stands until that same reviewer approves (→ can be Validées) or is re-requested as reviewer (→ En cours); another reviewer's approval does not clear it;
+- comment-only reviews and unresolved threads only count if newer than the last approval;
+- green = 2+ approvals incl. a senior (jbdz, Jagagon, lotholf);
+- blue (Validées) = a PR commit missing from preprod (latest release/* for lc-spirit), matched by message + author date because hashes differ after rebase/cherry-pick.

@@ -1,17 +1,4 @@
 {
-  "extraKnownMarketplaces": {
-    "local-mods": {
-      "source": {
-        "source": "directory",
-        "path": "/home/aymeric/.claude/local-mods"
-      }
-    }
-  },
-  "theme": "dark",
-  "agentPushNotifEnabled": true,
-  "enabledPlugins": {
-    "usage-blueprint@local-mods": true
-  },
   "attribution": {
     "commit": "",
     "pr": "",
@@ -22,5 +9,19 @@
       "Bash(git -C /home/aymeric/PhpstormProjects/KAymerics-prompts push)",
       "Bash(git -C /home/aymeric/PhpstormProjects/KAymerics-prompts push:*)"
     ]
-  }
+  },
+  "enabledPlugins": {
+    "usage-blueprint@local-mods": true,
+    "pr-tracker@local-mods": true
+  },
+  "extraKnownMarketplaces": {
+    "local-mods": {
+      "source": {
+        "source": "directory",
+        "path": "/home/aymeric/.claude/local-mods"
+      }
+    }
+  },
+  "theme": "dark",
+  "agentPushNotifEnabled": true
 }
