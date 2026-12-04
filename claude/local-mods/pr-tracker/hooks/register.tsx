@@ -197,16 +197,45 @@ function groupByTicket(prs: Pr[]): Ticket[] {
   return [...tickets.values()]
 }
 
-async function fetchBoard($: EngineInterface): Promise<Board> {
-  const run = await $.process.run(
-    ['gh', 'api', 'graphql', '-f', `query=${QUERY}`, '-f', `q=${SEARCH}`],
-    { timeoutMs: 30_000 },
-  )
-  const fetchedAt = await $.clock.now()
-  if (run.exitCode !== 0) {
-    return { tickets: [], fetchedAt, error: run.stderr.trim() || `gh exited ${run.exitCode}` }
+// My tickets tagged Recette KO, lowercased: their PRs are often merged already,
+// so they would not show among the open ones
+const YOUTRACK_RECETTE_KO = `curl -sf -m 10 -G -H "Authorization: Bearer $(cat "$HOME/.config/youtrack/token")" -H 'Accept: application/json' \\
+  --data-urlencode 'query=tag: {Recette KO} Assignee: me' --data-urlencode 'fields=idReadable' --data-urlencode '$top=100' \\
+  https://cospirit.myjetbrains.com/youtrack/api/issues`
+
+async function recetteKoIds($: EngineInterface): Promise<string[]> {
+  const run = await $.process.run(['sh', '-c', YOUTRACK_RECETTE_KO])
+  try {
+    return (JSON.parse(run.stdout) as { idReadable: string }[]).map(issue => issue.idReadable.toLowerCase())
+  } catch {
+    return []
   }
-  const nodes: SearchNode[] = JSON.parse(run.stdout).data.search.nodes
+}
+
+async function searchPrs($: EngineInterface, search: string): Promise<SearchNode[]> {
+  const run = await $.process.run(['gh', 'api', 'graphql', '-f', `query=${QUERY}`, '-f', `q=${search}`], {
+    timeoutMs: 30_000,
+  })
+  if (run.exitCode !== 0) throw new Error(run.stderr.trim() || `gh exited ${run.exitCode}`)
+
+  return JSON.parse(run.stdout).data.search.nodes
+}
+
+async function fetchBoard($: EngineInterface): Promise<Board> {
+  const fetchedAt = await $.clock.now()
+  let nodes: SearchNode[]
+  try {
+    nodes = await searchPrs($, SEARCH)
+  } catch (error) {
+    return { tickets: [], fetchedAt, error: String(error) }
+  }
+  // Recette KO tickets without an open PR: their PRs in any state, or a card with none
+  const openIds = new Set(nodes.map(node => ticketIdOf(node.title)?.toLowerCase()).filter(Boolean))
+  const koWithoutOpenPr = (await recetteKoIds($)).filter(id => !openIds.has(id))
+  for (const id of koWithoutOpenPr) {
+    const found = await searchPrs($, `is:pr author:@me org:cospirit "${id}" in:title`).catch(() => [])
+    nodes.push(...found.filter(node => ticketIdOf(node.title ?? '')?.toLowerCase() === id))
+  }
   const prs = nodes
     .filter(node => node.number !== undefined)
     .map(node => ({
@@ -222,6 +251,10 @@ async function fetchBoard($: EngineInterface): Promise<Board> {
     }))
 
   const tickets = groupByTicket(prs)
+  const shown = new Set(tickets.map(ticket => issueId(ticket.id).toLowerCase()))
+  for (const id of koWithoutOpenPr.filter(id => !shown.has(id))) {
+    tickets.push({ id, url: YOUTRACK + id, title: id, status: 'ko', isKo: true, needsStaging: false, prs: [] })
+  }
   const issues = await fetchIssues($, tickets)
   const withStatus = tickets.map(ticket => {
     const issue = issues.get(issueId(ticket.id).toLowerCase())
