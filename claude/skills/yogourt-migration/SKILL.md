@@ -15,6 +15,8 @@ Never migrate the model itself:
 
 Write every statement in SQL, run through gorm with `db.Exec(...)`: `CREATE TABLE` with its columns and constraints, `CREATE INDEX`, `ALTER TABLE ... ADD COLUMN`, and so on. `Down` holds the reverse statements (`DROP TABLE`, `DROP INDEX`, `ALTER TABLE ... DROP COLUMN`), in reverse order.
 
+A migration file (`migrations/<YYYYMMDDHHmm>.go`) holds only its `Up<ts>` and `Down<ts>` functions, and they hold only SQL. Never define any other function in a migration file (no helper, no shared code, not even "just once"): it is forbidden. Code shared by migrations lives in its own non-migration file of the package, such as `migrations/statements.go`.
+
 ## Steps
 
 1. **Create the migration file** with `yogourt make-migration` (or `yogourt-cli make-migration`) from the project root. It writes `migrations/<YYYYMMDDHHmm>.go` with empty `Up<ts>` / `Down<ts>` functions and registers them in the `Up` / `Down` maps of `migrations/migrate.go`.
@@ -32,6 +34,8 @@ Write every statement in SQL, run through gorm with `db.Exec(...)`: `CREATE TABL
 
 3. **Write `Up` and `Down`.** Migration functions return no error and Yogourt records a migration as executed as soon as the function returns: run the statements in one transaction and `panic` on failure.
 
+   The migration file, `migrations/202612071608.go`, contains nothing but SQL passed to the helper:
+
    ```go
    func Up202612071608(db *gorm.DB) {
        runMigrationStatements(db,
@@ -43,7 +47,11 @@ Write every statement in SQL, run through gorm with `db.Exec(...)`: `CREATE TABL
    func Down202612071608(db *gorm.DB) {
        runMigrationStatements(db, `DROP TABLE "things"`)
    }
+   ```
 
+   The helper lives in `migrations/statements.go`, never in a migration file:
+
+   ```go
    func runMigrationStatements(db *gorm.DB, statements ...string) {
        err := db.Transaction(func(tx *gorm.DB) error {
            for _, statement := range statements {
@@ -59,7 +67,7 @@ Write every statement in SQL, run through gorm with `db.Exec(...)`: `CREATE TABL
    }
    ```
 
-   `runMigrationStatements` lives in the `migrations` package (package `main`): define it once and reuse it in later migrations.
+   `runMigrationStatements` belongs to the `migrations` package (package `main`). If `migrations/statements.go` does not exist yet, create it with the helper; if the helper is found inside a migration file, move it to `migrations/statements.go`.
 
 4. **Keep the model in sync.** The gorm tags of the model (types, `not null`, `index:...`, `constraint:...`) must describe the same schema as the SQL, so the dry run of step 2 stays the source to compare against.
 
