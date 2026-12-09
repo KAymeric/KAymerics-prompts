@@ -15,7 +15,7 @@ Never migrate the model itself:
 
 Write every statement in SQL, run through gorm with `db.Exec(...)`: `CREATE TABLE` with its columns and constraints, `CREATE INDEX`, `ALTER TABLE ... ADD COLUMN`, and so on. `Down` holds the reverse statements (`DROP TABLE`, `DROP INDEX`, `ALTER TABLE ... DROP COLUMN`), in reverse order.
 
-A migration file (`migrations/<YYYYMMDDHHmm>.go`) holds only its `Up<ts>` and `Down<ts>` functions, and they hold only SQL. Never define any other function in a migration file (no helper, no shared code, not even "just once"): it is forbidden. Code shared by migrations lives in its own non-migration file of the package, such as `migrations/statements.go`.
+Migrations hold only SQL. A migration file (`migrations/<YYYYMMDDHHmm>.go`) contains only its `Up<ts>` and `Down<ts>` functions, each running its SQL through `db.Exec`. Never define any other function, in a migration file or anywhere else in the migrations package: no helper (such as a `runMigrationStatements`), no `statements.go`, no shared code. If such a helper exists, inline its SQL into the migrations and delete it.
 
 ## Steps
 
@@ -32,42 +32,29 @@ A migration file (`migrations/<YYYYMMDDHHmm>.go`) holds only its `Up<ts>` and `D
 
    The logged statements are the SQL to copy. For a new column or index on an existing table, write the `ALTER TABLE` / `CREATE INDEX` by hand, following the same naming (`fk_<table>_<relation>`, `uni_<table>_<column>`, `idx_<table>_<column>`).
 
-3. **Write `Up` and `Down`.** Migration functions return no error and Yogourt records a migration as executed as soon as the function returns: run the statements in one transaction and `panic` on failure.
-
-   The migration file, `migrations/202612071608.go`, contains nothing but SQL passed to the helper:
+3. **Write `Up` and `Down`.** Migration functions return no error and Yogourt records a migration as executed as soon as the function returns. Put all the statements of the migration in a single `db.Exec`, separated by `;`, and `panic` on failure. Without arguments, the Postgres driver (pgx) sends a multi-statement query through the simple protocol, which Postgres runs in one implicit transaction: either every statement applies, or none does.
 
    ```go
    func Up202612071608(db *gorm.DB) {
-       runMigrationStatements(db,
-           `CREATE TABLE "things" (...)`,
-           `CREATE INDEX "idx_things_deleted_at" ON "things" ("deleted_at")`,
-       )
+       if err := db.Exec(`
+           CREATE TABLE "things" (...);
+
+           CREATE INDEX "idx_things_deleted_at" ON "things" ("deleted_at");
+       `).Error; err != nil {
+           panic(err)
+       }
    }
 
    func Down202612071608(db *gorm.DB) {
-       runMigrationStatements(db, `DROP TABLE "things"`)
-   }
-   ```
-
-   The helper lives in `migrations/statements.go`, never in a migration file:
-
-   ```go
-   func runMigrationStatements(db *gorm.DB, statements ...string) {
-       err := db.Transaction(func(tx *gorm.DB) error {
-           for _, statement := range statements {
-               if err := tx.Exec(statement).Error; err != nil {
-                   return err
-               }
-           }
-           return nil
-       })
-       if err != nil {
+       if err := db.Exec(`
+           DROP TABLE "things";
+       `).Error; err != nil {
            panic(err)
        }
    }
    ```
 
-   `runMigrationStatements` belongs to the `migrations` package (package `main`). If `migrations/statements.go` does not exist yet, create it with the helper; if the helper is found inside a migration file, move it to `migrations/statements.go`.
+   Never pass arguments (`?` placeholders) to this `db.Exec`: with arguments the query goes through the extended protocol, which refuses several statements.
 
 4. **Keep the model in sync.** The gorm tags of the model (types, `not null`, `index:...`, `constraint:...`) must describe the same schema as the SQL, so the dry run of step 2 stays the source to compare against.
 
