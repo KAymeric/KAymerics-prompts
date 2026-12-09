@@ -38,3 +38,9 @@ Always use the `cospirit-youtrack` skill (`~/.claude/skills/cospirit-youtrack/SK
 - The token is secret: never print, log, copy or commit it, never store it anywhere else (in particular nothing under `~/.claude`, which is synced to KAymerics-prompts). Never ask me to paste it in the chat.
 - Never modify a ticket's content (description, comments, attachments), title or tags. Only exception: remove the `Recette KO` tag when putting a ticket into preprod (see `cospirit-preprod`).
 - When I give you a new YouTrack ticket to work on, ask me whether to add me to its assignees (skip the question if I already am one).
+
+## Yogourt: migrations
+
+When I ask for a migration in a Yogourt project (`github.com/goyourt/yogourt`), never migrate the model itself (no `AutoMigrate`, no `Migrator().CreateTable(&Model{})` / `DropTable(&Model{})`, no entry in the models registry).
+Write the SQL explicitly through gorm (`db.Exec(...)`) in the migration's `Up`/`Down`: `CREATE TABLE` with its columns and constraints, `CREATE INDEX`, `ALTER TABLE ... ADD COLUMN`, and the matching reverse statements in `Down`.
+Migration functions return no error: run the statements in a transaction and `panic` on failure, so a failed migration is not recorded as executed.
