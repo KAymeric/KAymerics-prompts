@@ -1,0 +1,6 @@
+{
+  "name": "route-timings",
+  "version": "0.2.1",
+  "description": "Pane to search a route and see its response times from the local Traefik access log",
+  "types": "./types/index.d.ts"
+}

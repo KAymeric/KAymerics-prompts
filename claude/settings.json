@@ -12,7 +12,8 @@
   },
   "enabledPlugins": {
     "usage-blueprint@local-mods": true,
-    "pr-tracker@local-mods": true
+    "pr-tracker@local-mods": true,
+    "route-timings@local-mods": true
   },
   "extraKnownMarketplaces": {
     "local-mods": {

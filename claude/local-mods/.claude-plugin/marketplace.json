@@ -13,6 +13,11 @@
       "name": "pr-tracker",
       "source": "./pr-tracker",
       "description": "Side pane listing my open Cospirit PRs grouped by YouTrack ticket, with review and preprod status"
+    },
+    {
+      "name": "route-timings",
+      "source": "./route-timings",
+      "description": "Side pane to search a route and see its response times (avg, p10, p95, max) from the local Traefik access log"
     }
   ]
 }
