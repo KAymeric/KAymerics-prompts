@@ -12,7 +12,7 @@ The user's "pr-tracker" mod (side pane "Mes PRs": one card per YouTrack ticket, 
 
 **Why:** the user wants to follow all their Cospirit PRs and tickets live while working in Claude.
 
-**How to apply:** edit `~/.claude/local-mods/pr-tracker/`, bump `version` in its plugin.json, then `claude plugin marketplace update local-mods` and `claude plugin update pr-tracker@local-mods`; `claude plugin validate` and `claude plugin test` on the folder. Status rules the user settled on (non-obvious):
+**How to apply:** edit `~/.claude/local-mods/pr-tracker/`, bump `version` in its plugin.json, then `claude plugin marketplace update local-mods` and `claude plugin update pr-tracker@local-mods`; `claude plugin validate` and `claude plugin test` on the folder. It is also published to the Cospirit org library (claude.ai, plugin_01U73wwg8xmGYWVaFgcfETio), and the desktop app loads that remote copy over the local one ("exists in both remote and local. Using remote." in ~/.config/Claude/logs/main.log): after each change, republish with PublishPlugin (replace, after the user's yes), or the desktop keeps the old version. Status rules the user settled on (non-obvious):
 - a change request stands until that same reviewer approves (→ can be Validées) or is re-requested as reviewer (→ En cours); another reviewer's approval does not clear it;
 - comment-only reviews and unresolved threads only count if newer than the last approval;
 - green = 2+ approvals incl. a senior (jbdz, Jagagon, lotholf);
