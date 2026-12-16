@@ -582,11 +582,9 @@ export const register: Register = on => {
         <Box flexDirection="row" alignItems="flex-end" gap={1} flexShrink={0}>
           {ticket.prs.map(pr => (
             <Box flexDirection="column" alignItems="center">
-              {ticket.prs.length > 1 && (
-                <Text size="caption" dimColor>
-                  {REPO_SHORT[pr.repo] ?? pr.repo}
-                </Text>
-              )}
+              <Text size="caption" dimColor>
+                {REPO_SHORT[pr.repo] ?? pr.repo}
+              </Text>
               {prLink(ticket, pr)}
             </Box>
           ))}

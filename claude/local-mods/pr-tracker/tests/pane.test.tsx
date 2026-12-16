@@ -47,13 +47,14 @@ const seed = (on: any, open: string[] = ['ko', 'pending', 'ok', 'draft']) =>
       : { value: { value: { shape: 'board-11', value: { tickets: TICKETS, fetchedAt: 0 } }, version: 1 } },
   )
 
-test('narrow pane: ids, branch for a PR without ticket, repo labels, no title', async ($, on) => {
+test('narrow pane: ids, branch for a PR without ticket, repo labels on every PR, no title', async ($, on) => {
   seed(on)
   for (const surface of ['desktop', 'terminal'] as const) {
     const ui = await $.ui.mount({ ...pane(30), surface })
     expect(await ui.find({ type: 'Text', text: /^pml-1129$/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /^bugfix\/sort-children$/ })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /^api$/ })).toBeDefined()
+    // One label per PR, the lone PR of a card included
+    expect(await ui.findAll({ type: 'Text', text: /^(ml|api|ptf)$/ })).toHaveLength(4)
     expect(await ui.find({ type: 'Text', text: /Ajout contact/ })).toBeUndefined()
     await ui.unmount()
   }

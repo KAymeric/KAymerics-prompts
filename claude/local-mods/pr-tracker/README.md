@@ -5,7 +5,7 @@ Side pane listing my open Cospirit PRs (`author:@me org:cospirit`), one card per
 ![The Mes PRs pane](https://raw.githubusercontent.com/KAymeric/KAymerics-prompts/main/claude/local-mods/pr-tracker/assets/screenshot.png)
 
 - Sections: À corriger (red, unfolded), En cours (orange), Validées (green), Brouillons (grey).
-- Card: status dot, ticket id linked to YouTrack (branch name for a PR without ticket), ticket title once the pane is wider than a third of the window, one PR icon per PR (short repo name above when several).
+- Card: status dot, ticket id linked to YouTrack (branch name for a PR without ticket), ticket title once the pane is wider than a third of the window, one PR icon per PR with the short repo name above it.
 - Red: a change request still standing (reviewer neither approved since nor re-requested), a comment-only review since the last approval, or the `Recette KO` tag. Tickets assigned to me and tagged Recette KO show even when their PRs are merged (or with no PR at all). PR icon red (changes) or orange (comments); a Recette KO ticket gets a pink dot.
 - Green: 2+ approvals including a senior (jbdz, Jagagon, lotholf), no open thread newer than the last approval.
 - En cours: PR icon orange while the PR lacks those 2 approvals with a senior, green once it has them (whatever else it waits on).
