@@ -38,7 +38,7 @@ const RECETTE_KO_COLOR = '#f778ba'
 const PR_COMMENTED_COLOR = '#f0883e'
 
 const board = atom({ plugin: 'pr-tracker', key: 'board' } as const, { tickets: [] }, {
-  shape: 'board-11',
+  shape: 'board-12',
 })
 
 // Sections in display order; only the red one starts unfolded
@@ -167,6 +167,28 @@ function prStatus(node: SearchNode): Status {
   return hasEnoughApprovals(node) && !hasOpenThread ? 'ok' : 'pending'
 }
 
+// When an approved PR got held back in En cours: the latest change request or
+// comment of a re-requested reviewer, or open thread newer than the last approval
+function blockedSince(node: SearchNode): string | undefined {
+  const since = lastApprovalAt(node)
+  const asked = rerequested(node)
+  const blockers = new Set(commenters(node))
+  const times = [
+    ...node.latestOpinionatedReviews.nodes
+      .filter(review => review.state === 'CHANGES_REQUESTED' && asked.has(review.author?.login))
+      .map(review => review.submittedAt),
+    ...node.latestReviews.nodes
+      .filter(review => review.state === 'COMMENTED' && review.submittedAt > since && blockers.has(review.author?.login))
+      .map(review => review.submittedAt),
+    ...node.reviewThreads.nodes
+      .filter(thread => !thread.isResolved)
+      .map(thread => thread.comments.nodes[0]?.createdAt ?? '')
+      .filter(at => at > since),
+  ]
+
+  return times.length > 0 ? times.sort().at(-1) : undefined
+}
+
 function ticketStatus(prs: Pr[], isKo: boolean): Status {
   if (isKo || prs.some(pr => pr.status === 'ko')) return 'ko'
   if (prs.some(pr => pr.status === 'draft')) return 'draft'
@@ -254,6 +276,7 @@ async function fetchBoard($: EngineInterface): Promise<Board> {
       hasChangesRequested: hasChangesRequested(node),
       hasEnoughApprovals: hasEnoughApprovals(node),
       needsStaging: false,
+      blockedSince: prStatus(node) === 'pending' && hasEnoughApprovals(node) ? blockedSince(node) : undefined,
     }))
 
   const tickets = groupByTicket(prs)
@@ -272,6 +295,16 @@ async function fetchBoard($: EngineInterface): Promise<Board> {
       isKo: issue?.isKo ?? false,
     }
   })
+  // A ticket held back only by reviews older than fixes already in preprod counts as validated
+  const heldBack = withStatus.filter(
+    ticket => ticket.status === 'pending' && ticket.prs.every(pr => pr.status === 'ok' || pr.blockedSince !== undefined),
+  )
+  const fixed = await prsFixedInPreprod($, heldBack.flatMap(ticket => ticket.prs))
+  for (const ticket of heldBack) {
+    if (!ticket.prs.every(pr => pr.status === 'ok' || fixed.has(pr.url))) continue
+    ticket.prs = ticket.prs.map(pr => (fixed.has(pr.url) ? { ...pr, status: 'ok' } : pr))
+    ticket.status = ticketStatus(ticket.prs, ticket.isKo)
+  }
   const notInPreprod = await prsNotInPreprod($, withStatus.filter(ticket => ticket.status === 'ok'))
 
   return {
@@ -322,6 +355,36 @@ async function preprodCommits($: EngineInterface, repo: string, base: string, si
   )
 
   return new Set(lines(run.stdout))
+}
+
+// PR commits written after `since` (merge commits aside), as COMMIT_KEY: by
+// author date, so an older commit rebased later is no fix
+async function commitsSince($: EngineInterface, pr: Pr, since: string): Promise<string[]> {
+  const run = await $.process.run([
+    'gh', 'api', '--paginate', `repos/cospirit/${pr.repo}/pulls/${pr.number}/commits?per_page=100`,
+    '--jq', `.[] | select((.parents | length) == 1) | ${COMMIT_KEY}`,
+  ])
+  if (run.exitCode !== 0) return []
+
+  return lines(run.stdout).filter(key => (key.split('\t')[0] ?? '') > since)
+}
+
+// URLs of the held-back PRs with a commit made after what holds them back
+// that preprod already has
+async function prsFixedInPreprod($: EngineInterface, prs: Pr[]): Promise<Set<string>> {
+  const fixed = new Set<string>()
+  for (const pr of prs) {
+    if (pr.blockedSince === undefined) continue
+    const base = await preprodBranch($, pr.repo)
+    if (!base) continue
+    const keys = await commitsSince($, pr, pr.blockedSince)
+    if (keys.length === 0) continue
+    const since = keys.map(key => key.split('\t')[0] ?? '').sort()[0] ?? ''
+    const inPreprod = await preprodCommits($, pr.repo, base, since)
+    if (keys.some(key => inPreprod.has(key))) fixed.add(pr.url)
+  }
+
+  return fixed
 }
 
 // URLs of the PRs with a commit preprod has under no hash; a PR the
@@ -388,7 +451,7 @@ async function notifyNewToFix($: EngineInterface, before: Board, after: Board): 
 // only the one that claims a refresh there runs it and notifies; the others
 // read the file on each tick
 const TICK_MS = 20_000
-const SHARED_SHAPE = 'board-11'
+const SHARED_SHAPE = 'board-12'
 // A refresh left marked by a closed session stops blocking after this
 const STALE_REFRESH_MS = 2 * 60 * 1000
 

@@ -44,7 +44,7 @@ const seed = (on: any, open: string[] = ['ko', 'pending', 'ok', 'draft']) =>
   on('state.get', (_: unknown, e: any) =>
     e.key === 'expanded'
       ? { value: { value: { shape: 'expanded-1', value: open }, version: 1 } }
-      : { value: { value: { shape: 'board-11', value: { tickets: TICKETS, fetchedAt: 0 } }, version: 1 } },
+      : { value: { value: { shape: 'board-12', value: { tickets: TICKETS, fetchedAt: 0 } }, version: 1 } },
   )
 
 test('narrow pane: ids, branch for a PR without ticket, repo labels on every PR, no title', async ($, on) => {
@@ -102,7 +102,7 @@ test('validated tickets to put in staging: blue dot, first, counted in blue', as
   on('state.get', (_: unknown, e: any) =>
     e.key === 'expanded'
       ? { value: { value: { shape: 'expanded-1', value: ['ok'] }, version: 1 } }
-      : { value: { value: { shape: 'board-11', value: { tickets: [ok('BOF-1', false), ok('BOF-2', true)], fetchedAt: 0 } }, version: 1 } },
+      : { value: { value: { shape: 'board-12', value: { tickets: [ok('BOF-1', false), ok('BOF-2', true)], fetchedAt: 0 } }, version: 1 } },
   )
   const ui = await $.ui.mount({ ...pane(30), surface: 'desktop' })
   const ids = await ui.findAll({ type: 'Text', text: /^BOF-/ })
@@ -127,7 +127,7 @@ test('En cours: PR icon orange until 2 approvals with a lead, green otherwise', 
   on('state.get', (_: unknown, e: any) =>
     e.key === 'expanded'
       ? { value: { value: { shape: 'expanded-1', value: ['pending'] }, version: 1 } }
-      : { value: { value: { shape: 'board-11', value: { tickets: [ticket], fetchedAt: 0 } }, version: 1 } },
+      : { value: { value: { shape: 'board-12', value: { tickets: [ticket], fetchedAt: 0 } }, version: 1 } },
   )
   const ui = await $.ui.mount({ ...pane(30), surface: 'desktop' })
   const icons = await ui.findAll({ type: 'Text', text: /^⎇$/ })
