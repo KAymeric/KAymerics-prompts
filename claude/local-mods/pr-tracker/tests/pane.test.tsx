@@ -25,9 +25,9 @@ const TICKETS = [
     isKo: true,
     needsStaging: false,
     prs: [
-      { repo: 'ml-spirit', number: 329, url: 'https://github.com/cospirit/ml-spirit/pull/329', title: '[pml-1129] a', branch: 'feature/provider-contacts', sha: 'a', status: 'ko', hasChangesRequested: true, needsStaging: false },
-      { repo: 'cospirit-api', number: 1112, url: 'https://github.com/cospirit/cospirit-api/pull/1112', title: '[pml-1129] b', branch: 'feature/provider-contacts', sha: 'a', status: 'ko', hasChangesRequested: false, needsStaging: false },
-      { repo: 'cockpit', number: 700, url: 'https://github.com/cospirit/cockpit/pull/700', title: '[pml-1129] c', branch: 'feature/provider-contacts', sha: 'a', status: 'ok', hasChangesRequested: false, needsStaging: false },
+      { repo: 'ml-spirit', number: 329, url: 'https://github.com/cospirit/ml-spirit/pull/329', title: '[pml-1129] a', branch: 'feature/provider-contacts', sha: 'a', status: 'ko', hasChangesRequested: true, hasEnoughApprovals: false, needsStaging: false },
+      { repo: 'cospirit-api', number: 1112, url: 'https://github.com/cospirit/cospirit-api/pull/1112', title: '[pml-1129] b', branch: 'feature/provider-contacts', sha: 'a', status: 'ko', hasChangesRequested: false, hasEnoughApprovals: true, needsStaging: false },
+      { repo: 'cockpit', number: 700, url: 'https://github.com/cospirit/cockpit/pull/700', title: '[pml-1129] c', branch: 'feature/provider-contacts', sha: 'a', status: 'ok', hasChangesRequested: false, hasEnoughApprovals: true, needsStaging: false },
     ],
   },
   {
@@ -36,7 +36,7 @@ const TICKETS = [
     status: 'draft',
     isKo: false,
     needsStaging: false,
-    prs: [{ repo: 'cospirit-api', number: 1120, url: 'https://github.com/cospirit/cospirit-api/pull/1120', title: '[NOYT] fix: sort request children', branch: 'bugfix/sort-children', sha: 'b', status: 'draft', hasChangesRequested: false, needsStaging: false }],
+    prs: [{ repo: 'cospirit-api', number: 1120, url: 'https://github.com/cospirit/cospirit-api/pull/1120', title: '[NOYT] fix: sort request children', branch: 'bugfix/sort-children', sha: 'b', status: 'draft', hasChangesRequested: false, hasEnoughApprovals: true, needsStaging: false }],
   },
 ]
 
@@ -44,7 +44,7 @@ const seed = (on: any, open: string[] = ['ko', 'pending', 'ok', 'draft']) =>
   on('state.get', (_: unknown, e: any) =>
     e.key === 'expanded'
       ? { value: { value: { shape: 'expanded-1', value: open }, version: 1 } }
-      : { value: { value: { shape: 'board-10', value: { tickets: TICKETS, fetchedAt: 0 } }, version: 1 } },
+      : { value: { value: { shape: 'board-11', value: { tickets: TICKETS, fetchedAt: 0 } }, version: 1 } },
   )
 
 test('narrow pane: ids, branch for a PR without ticket, repo labels, no title', async ($, on) => {
@@ -96,12 +96,12 @@ test('red section: PR icon red on changes requested, orange on comments, dot pin
 test('validated tickets to put in staging: blue dot, first, counted in blue', async ($, on) => {
   const ok = (id: string, needsStaging: boolean) => ({
     id, url: `https://cospirit.myjetbrains.com/youtrack/issue/${id}`, title: id, status: 'ok', isKo: false, needsStaging,
-    prs: [{ repo: 'cockpit', number: 1, url: 'https://github.com/cospirit/cockpit/pull/1', title: '', branch: 'b', sha: 'c', status: 'ok', hasChangesRequested: false, needsStaging }],
+    prs: [{ repo: 'cockpit', number: 1, url: 'https://github.com/cospirit/cockpit/pull/1', title: '', branch: 'b', sha: 'c', status: 'ok', hasChangesRequested: false, hasEnoughApprovals: true, needsStaging }],
   })
   on('state.get', (_: unknown, e: any) =>
     e.key === 'expanded'
       ? { value: { value: { shape: 'expanded-1', value: ['ok'] }, version: 1 } }
-      : { value: { value: { shape: 'board-10', value: { tickets: [ok('BOF-1', false), ok('BOF-2', true)], fetchedAt: 0 } }, version: 1 } },
+      : { value: { value: { shape: 'board-11', value: { tickets: [ok('BOF-1', false), ok('BOF-2', true)], fetchedAt: 0 } }, version: 1 } },
   )
   const ui = await $.ui.mount({ ...pane(30), surface: 'desktop' })
   const ids = await ui.findAll({ type: 'Text', text: /^BOF-/ })
@@ -111,5 +111,25 @@ test('validated tickets to put in staging: blue dot, first, counted in blue', as
   const icons = await ui.findAll({ type: 'Text', text: /^⎇$/ })
   expect(icons.map((icon: any) => icon.props.color)).toEqual(['#58a6ff', '#3fb950'])
   expect((await ui.find({ type: 'Text', text: /^ \(1\)$/ }))?.props.color).toBe('#58a6ff')
+  await ui.unmount()
+})
+
+test('En cours: PR icon orange until 2 approvals with a lead, green otherwise', async ($, on) => {
+  const pr = (number: number, hasEnoughApprovals: boolean) => ({
+    repo: 'cockpit', number, url: `https://github.com/cospirit/cockpit/pull/${number}`, title: '', branch: 'b', sha: 's',
+    status: 'pending', hasChangesRequested: false, hasEnoughApprovals, needsStaging: false,
+  })
+  const ticket = {
+    id: 'ptf-1', url: 'https://cospirit.myjetbrains.com/youtrack/issue/ptf-1', title: 'ptf-1', status: 'pending', isKo: false, needsStaging: false,
+    prs: [pr(1, false), pr(2, true)],
+  }
+  on('state.get', (_: unknown, e: any) =>
+    e.key === 'expanded'
+      ? { value: { value: { shape: 'expanded-1', value: ['pending'] }, version: 1 } }
+      : { value: { value: { shape: 'board-11', value: { tickets: [ticket], fetchedAt: 0 } }, version: 1 } },
+  )
+  const ui = await $.ui.mount({ ...pane(30), surface: 'desktop' })
+  const icons = await ui.findAll({ type: 'Text', text: /^⎇$/ })
+  expect(icons.map((icon: any) => icon.props.color)).toEqual(['#f0883e', '#3fb950'])
   await ui.unmount()
 })

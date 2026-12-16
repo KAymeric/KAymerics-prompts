@@ -45,7 +45,7 @@ test('a board another session refreshes is shown, not fetched again', async ($, 
   const files = new Map<string, string>()
   files.set(
     '/home/me/.cache/pr-tracker/board.json',
-    JSON.stringify({ shape: 'board-10', board: { tickets: [], fetchedAt: 999_000, refreshingSince: 999_500, refresher: 'other' } }),
+    JSON.stringify({ shape: 'board-11', board: { tickets: [], fetchedAt: 999_000, refreshingSince: 999_500, refresher: 'other' } }),
   )
   const searches = world(on, files)
   const ui = await $.ui.mount(PANE as any)
@@ -61,7 +61,7 @@ test('a claim this conversation left before a reload is taken over at once', asy
   const files = new Map<string, string>()
   files.set(
     '/home/me/.cache/pr-tracker/board.json',
-    JSON.stringify({ shape: 'board-10', board: { tickets: [], fetchedAt: 999_000, refreshingSince: 999_500, refresher: 'me' } }),
+    JSON.stringify({ shape: 'board-11', board: { tickets: [], fetchedAt: 999_000, refreshingSince: 999_500, refresher: 'me' } }),
   )
   on('state.get', { key: 'session' }, () => ({ value: { value: { shape: 'session-1', value: 'me' }, version: 1 } }))
   const searches = world(on, files)

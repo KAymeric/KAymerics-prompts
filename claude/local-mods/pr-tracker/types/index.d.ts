@@ -1,6 +1,6 @@
 export type Status = 'ko' | 'draft' | 'pending' | 'ok'
 
-export type Pr = { repo: string; number: number; url: string; title: string; branch: string; sha: string; status: Status; hasChangesRequested: boolean; needsStaging: boolean }
+export type Pr = { repo: string; number: number; url: string; title: string; branch: string; sha: string; status: Status; hasChangesRequested: boolean; hasEnoughApprovals: boolean; needsStaging: boolean }
 
 export type Ticket = { id: string; url?: string; title: string; status: Status; isKo: boolean; needsStaging: boolean; prs: Pr[] }
 

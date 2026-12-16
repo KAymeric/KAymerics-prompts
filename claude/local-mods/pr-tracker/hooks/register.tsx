@@ -38,7 +38,7 @@ const RECETTE_KO_COLOR = '#f778ba'
 const PR_COMMENTED_COLOR = '#f0883e'
 
 const board = atom({ plugin: 'pr-tracker', key: 'board' } as const, { tickets: [] }, {
-  shape: 'board-10',
+  shape: 'board-11',
 })
 
 // Sections in display order; only the red one starts unfolded
@@ -144,6 +144,15 @@ function isCommented(node: SearchNode): boolean {
   return commenters(node).some(login => !asked.has(login))
 }
 
+// 2+ approvals, a lead dev among them
+function hasEnoughApprovals(node: SearchNode): boolean {
+  const approvers = node.latestOpinionatedReviews.nodes
+    .filter(review => review.state === 'APPROVED')
+    .map(review => review.author?.login.toLowerCase() ?? '')
+
+  return approvers.length >= 2 && approvers.some(login => SENIORS.includes(login))
+}
+
 function prStatus(node: SearchNode): Status {
   if (hasChangesRequested(node)) return 'ko'
   if (node.isDraft) return 'draft'
@@ -151,15 +160,11 @@ function prStatus(node: SearchNode): Status {
   // Someone who blocked and was asked again: waiting on their new review
   if (changeRequesters(node).length > 0 || commenters(node).length > 0) return 'pending'
   const since = lastApprovalAt(node)
-  const approvers = node.latestOpinionatedReviews.nodes
-    .filter(review => review.state === 'APPROVED')
-    .map(review => review.author?.login.toLowerCase() ?? '')
-  const hasSenior = approvers.some(login => SENIORS.includes(login))
   const hasOpenThread = node.reviewThreads.nodes.some(
     thread => !thread.isResolved && (thread.comments.nodes[0]?.createdAt ?? '') > since,
   )
 
-  return approvers.length >= 2 && hasSenior && !hasOpenThread ? 'ok' : 'pending'
+  return hasEnoughApprovals(node) && !hasOpenThread ? 'ok' : 'pending'
 }
 
 function ticketStatus(prs: Pr[], isKo: boolean): Status {
@@ -247,6 +252,7 @@ async function fetchBoard($: EngineInterface): Promise<Board> {
       sha: node.headRefOid,
       status: prStatus(node),
       hasChangesRequested: hasChangesRequested(node),
+      hasEnoughApprovals: hasEnoughApprovals(node),
       needsStaging: false,
     }))
 
@@ -382,7 +388,7 @@ async function notifyNewToFix($: EngineInterface, before: Board, after: Board): 
 // only the one that claims a refresh there runs it and notifies; the others
 // read the file on each tick
 const TICK_MS = 20_000
-const SHARED_SHAPE = 'board-10'
+const SHARED_SHAPE = 'board-11'
 // A refresh left marked by a closed session stops blocking after this
 const STALE_REFRESH_MS = 2 * 60 * 1000
 
@@ -521,6 +527,8 @@ export const register: Register = on => {
 
     const prColor = (ticket: Ticket, pr: Pr) => {
       if (ticket.status === 'ok' && pr.needsStaging) return STAGING_COLOR
+      // En cours: orange while the PR still lacks its approvals, whatever else waits
+      if (ticket.status === 'pending') return pr.hasEnoughApprovals ? PR_COLOR : PR_COMMENTED_COLOR
       if (ticket.status !== 'ko') return PR_COLOR
       if (pr.status === 'ko') return pr.hasChangesRequested ? PR_CHANGES_COLOR : PR_COMMENTED_COLOR
 
