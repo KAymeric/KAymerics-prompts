@@ -12,7 +12,7 @@ function world(on: any, files: Map<string, string>) {
   const searches: number[] = []
   mock.env(on, { HOME: '/home/me' })
   on('fs.exists', (_: unknown, e: any) => ({ value: files.has(e.path) }))
-  on('fs.read', (_: unknown, e: any) => ({ value: files.get(e.path) }))
+  on('fs.read', (_: unknown, e: any) => ({ value: files.get(e.path) ?? '' }))
   on('fs.write', (_: unknown, e: any) => {
     files.set(e.path, e.text)
     return { value: undefined }
@@ -75,12 +75,12 @@ test('a claim this conversation left before a reload is taken over at once', asy
   await ui.unmount()
 })
 
-test('a ticket held back by a comment older than a fix already in preprod is validated', async ($, on) => {
+test('a ticket held back by a comment older than its merge into preprod is validated', async ($, on) => {
   const clock = mock.clock(on, { now: 1_000_000 })
   const files = new Map<string, string>()
   mock.env(on, { HOME: '/home/me' })
   on('fs.exists', (_: unknown, e: any) => ({ value: files.has(e.path) }))
-  on('fs.read', (_: unknown, e: any) => ({ value: files.get(e.path) }))
+  on('fs.read', (_: unknown, e: any) => ({ value: files.get(e.path) ?? '' }))
   on('fs.write', (_: unknown, e: any) => {
     files.set(e.path, e.text)
     return { value: undefined }
@@ -102,7 +102,7 @@ test('a ticket held back by a comment older than a fix already in preprod is val
     const stdout =
       e.argv[2] === 'graphql' ? JSON.stringify({ data: { search: { nodes: [node] } } })
       : url.includes('/pulls/7/commits') ? `2026-11-20T00:00:00Z\tfeat: x\n${fix}\n`
-      : url.includes('/commits?sha=preprod') ? `${fix}\n2026-11-20T00:00:00Z\tfeat: x\n`
+      : url.includes('/commits?sha=preprod') ? `2\tMerge remote-tracking branch 'origin/feature/x' into preprod\t2026-12-07T00:00:00Z\tMerge\n`
       : ''
     return { value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
   })
@@ -113,5 +113,41 @@ test('a ticket held back by a comment older than a fix already in preprod is val
   await clock.settle()
   const shared = JSON.parse(files.get('/home/me/.cache/pr-tracker/board.json') ?? '{}').board
   expect(shared.tickets.map((ticket: any) => [ticket.id, ticket.status])).toEqual([['ptf-9', 'ok']])
+  await ui.unmount()
+})
+
+test('a merge into preprod before the comment does not validate', async ($, on) => {
+  const clock = mock.clock(on, { now: 1_000_000 })
+  const files = new Map<string, string>()
+  mock.env(on, { HOME: '/home/me' })
+  on('fs.exists', (_: unknown, e: any) => ({ value: files.has(e.path) }))
+  on('fs.read', (_: unknown, e: any) => ({ value: files.get(e.path) ?? '' }))
+  on('fs.write', (_: unknown, e: any) => {
+    files.set(e.path, e.text)
+    return { value: undefined }
+  })
+  const node = {
+    number: 7, url: 'https://github.com/cospirit/cockpit/pull/7', title: '[ptf-9] feat: x', headRefName: 'feature/x', headRefOid: 'abc',
+    isDraft: false, repository: { name: 'cockpit' }, author: { login: 'me' },
+    latestOpinionatedReviews: { nodes: [
+      { state: 'APPROVED', submittedAt: '2026-12-01T00:00:00Z', author: { login: 'lotholf' } },
+      { state: 'APPROVED', submittedAt: '2026-12-02T00:00:00Z', author: { login: 'doninj' } },
+    ] },
+    latestReviews: { nodes: [] },
+    reviewRequests: { nodes: [] },
+    reviewThreads: { nodes: [{ isResolved: false, comments: { nodes: [{ createdAt: '2026-12-05T00:00:00Z' }] } }] },
+  }
+  on('process.run', (_: unknown, e: any) => {
+    // GitHub lists only preprod commits made since the comment: none here
+    const stdout = e.argv[2] === 'graphql' ? JSON.stringify({ data: { search: { nodes: [node] } } }) : ''
+    return { value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+  })
+  const ui = await $.ui.mount(PANE as any)
+  const pressed = ui.press({ key: 'refresh' })
+  await clock.advance(2_000)
+  await pressed
+  await clock.settle()
+  const shared = JSON.parse(files.get('/home/me/.cache/pr-tracker/board.json') ?? '{}').board
+  expect(shared.tickets.map((ticket: any) => [ticket.id, ticket.status])).toEqual([['ptf-9', 'pending']])
   await ui.unmount()
 })

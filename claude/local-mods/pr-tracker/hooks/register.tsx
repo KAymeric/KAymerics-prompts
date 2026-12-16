@@ -295,7 +295,7 @@ async function fetchBoard($: EngineInterface): Promise<Board> {
       isKo: issue?.isKo ?? false,
     }
   })
-  // A ticket held back only by reviews older than fixes already in preprod counts as validated
+  // A ticket held back only by reviews older than its last arrival in preprod counts as validated
   const heldBack = withStatus.filter(
     ticket => ticket.status === 'pending' && ticket.prs.every(pr => pr.status === 'ok' || pr.blockedSince !== undefined),
   )
@@ -357,31 +357,44 @@ async function preprodCommits($: EngineInterface, repo: string, base: string, si
   return new Set(lines(run.stdout))
 }
 
-// PR commits written after `since` (merge commits aside), as COMMIT_KEY: by
-// author date, so an older commit rebased later is no fix
-async function commitsSince($: EngineInterface, pr: Pr, since: string): Promise<string[]> {
+// Every commit of the PR (merge commits aside), as COMMIT_KEY
+async function prCommits($: EngineInterface, pr: Pr): Promise<Set<string>> {
   const run = await $.process.run([
     'gh', 'api', '--paginate', `repos/cospirit/${pr.repo}/pulls/${pr.number}/commits?per_page=100`,
     '--jq', `.[] | select((.parents | length) == 1) | ${COMMIT_KEY}`,
   ])
-  if (run.exitCode !== 0) return []
 
-  return lines(run.stdout).filter(key => (key.split('\t')[0] ?? '') > since)
+  return new Set(run.exitCode === 0 ? lines(run.stdout) : [])
 }
 
-// URLs of the held-back PRs with a commit made after what holds them back
-// that preprod already has
+// Whether the PR reached preprod after `since`: its branch merged in, or one
+// of its commits copied in (cherry-pick, rebase), by a preprod commit made since
+async function reachedPreprodSince($: EngineInterface, pr: Pr, base: string, since: string): Promise<boolean> {
+  const run = await $.process.run(
+    [
+      'gh', 'api', '--paginate', `repos/cospirit/${pr.repo}/commits?sha=${base}&since=${since}&per_page=100`,
+      '--jq', `.[] | "\\(.parents | length)\\t\\(.commit.message | split("\\n")[0])\\t" + ${COMMIT_KEY}`,
+    ],
+    { timeoutMs: 120_000 },
+  )
+  if (run.exitCode !== 0) return false
+  const own = await prCommits($, pr)
+
+  return lines(run.stdout).some(line => {
+    const [parents = '', subject = '', ...key] = line.split('\t')
+    if (parents !== '1') return subject.includes(`${pr.branch}'`)
+
+    return own.has(key.join('\t'))
+  })
+}
+
+// URLs of the held-back PRs that reached preprod after what holds them back
 async function prsFixedInPreprod($: EngineInterface, prs: Pr[]): Promise<Set<string>> {
   const fixed = new Set<string>()
   for (const pr of prs) {
     if (pr.blockedSince === undefined) continue
     const base = await preprodBranch($, pr.repo)
-    if (!base) continue
-    const keys = await commitsSince($, pr, pr.blockedSince)
-    if (keys.length === 0) continue
-    const since = keys.map(key => key.split('\t')[0] ?? '').sort()[0] ?? ''
-    const inPreprod = await preprodCommits($, pr.repo, base, since)
-    if (keys.some(key => inPreprod.has(key))) fixed.add(pr.url)
+    if (base && (await reachedPreprodSince($, pr, base, pr.blockedSince))) fixed.add(pr.url)
   }
 
   return fixed
