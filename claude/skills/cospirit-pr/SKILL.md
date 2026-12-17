@@ -87,6 +87,7 @@ When the work has both a back PR (`cospirit-api`) and front PR(s), put the SQL o
 ## 5. Reviewers
 
 `<config: reviewers>` on every Cospirit repo. Never request the PR author (`<config: github_login>`) as reviewer.
+Never request reviewers on a draft PR: they are requested only once the PR is marked ready for review (`gh pr ready <n>`, then `gh pr edit <n> --add-reviewer <config: reviewers, comma-separated>`).
 
 ## 5b. Assignee
 
@@ -98,6 +99,12 @@ Never as a draft unless the user asks for it. Show the user the title, base and 
 
 ```bash
 gh pr create --base <base> --title "<title>" --body-file <file> --reviewer <config: reviewers, comma-separated> --assignee <config: github_login>
+```
+
+For a draft, add `--draft` and leave out `--reviewer`:
+
+```bash
+gh pr create --draft --base <base> --title "<title>" --body-file <file> --assignee <config: github_login>
 ```
 
 ## 7. Open and return the PR link
