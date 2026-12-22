@@ -151,3 +151,38 @@ test('a merge into preprod before the comment does not validate', async ($, on) 
   expect(shared.tickets.map((ticket: any) => [ticket.id, ticket.status])).toEqual([['ptf-9', 'pending']])
   await ui.unmount()
 })
+
+test('a ticket moved to another YouTrack project shows under its new id and title', async ($, on) => {
+  const clock = mock.clock(on, { now: 1_000_000 })
+  const files = new Map<string, string>()
+  mock.env(on, { HOME: '/home/me' })
+  on('fs.exists', (_: unknown, e: any) => ({ value: files.has(e.path) }))
+  on('fs.read', (_: unknown, e: any) => ({ value: files.get(e.path) ?? '' }))
+  on('fs.write', (_: unknown, e: any) => {
+    files.set(e.path, e.text)
+    return { value: undefined }
+  })
+  const node = {
+    number: 7, url: 'https://github.com/cospirit/cockpit/pull/7', title: '[ptf-9] feat: x', headRefName: 'feature/x', headRefOid: 'abc',
+    isDraft: true, repository: { name: 'cockpit' }, author: { login: 'me' },
+    latestOpinionatedReviews: { nodes: [] }, latestReviews: { nodes: [] }, reviewRequests: { nodes: [] }, reviewThreads: { nodes: [] },
+  }
+  on('process.run', (_: unknown, e: any) => {
+    const isTitles = e.argv[0] === 'sh' && e.argv.includes('ptf-9')
+    const stdout =
+      e.argv[2] === 'graphql' ? JSON.stringify({ data: { search: { nodes: [node] } } })
+      : isTitles ? `ptf-9\t${JSON.stringify({ idReadable: 'BOF-1', summary: 'Moved ticket', tags: [] })}\n`
+      : ''
+    return { value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+  })
+  const ui = await $.ui.mount(PANE as any)
+  const pressed = ui.press({ key: 'refresh' })
+  await clock.advance(2_000)
+  await pressed
+  await clock.settle()
+  const shared = JSON.parse(files.get('/home/me/.cache/pr-tracker/board.json') ?? '{}').board
+  expect(shared.tickets.map((ticket: any) => [ticket.id, ticket.url, ticket.title])).toEqual([
+    ['BOF-1', 'https://cospirit.myjetbrains.com/youtrack/issue/BOF-1', 'Moved ticket'],
+  ])
+  await ui.unmount()
+})

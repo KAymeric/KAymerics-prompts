@@ -85,9 +85,12 @@ type SearchNode = {
 }
 
 // The token is only ever read inline by the shell, never seen by the module
+// Each answer on a line after the id asked for: a ticket moved to another
+// project answers under its new id
 const YOUTRACK_TITLES = `for id in "$@"; do
-  curl -sf -m 10 -H "Authorization: Bearer $(cat "$HOME/.config/youtrack/token")" -H 'Accept: application/json' \\
-    "https://cospirit.myjetbrains.com/youtrack/api/issues/$id?fields=idReadable,summary,tags(name)" && echo
+  body=$(curl -sf -m 10 -H "Authorization: Bearer $(cat "$HOME/.config/youtrack/token")" -H 'Accept: application/json' \\
+    "https://cospirit.myjetbrains.com/youtrack/api/issues/$id?fields=idReadable,summary,tags(name)") &&
+    printf '%s\\t%s\\n' "$id" "$body"
 done`
 
 // "[pml-1042] feat: ..." → "pml-1042"; "[lcspirit-1359/1360] ..." → "lcspirit-1359/1360"
@@ -288,13 +291,25 @@ async function fetchBoard($: EngineInterface): Promise<Board> {
   const withStatus = tickets.map(ticket => {
     const issue = issues.get(issueId(ticket.id).toLowerCase())
 
+    // A ticket moved to another project shows under its new id
+    const isMoved = issue !== undefined && !ticket.id.includes('/') && issue.id.toLowerCase() !== ticket.id.toLowerCase()
+
     return {
       ...ticket,
+      id: isMoved ? issue.id : ticket.id,
+      url: isMoved ? YOUTRACK + issue.id : ticket.url,
       title: issue?.title ?? ticket.title,
       status: ticketStatus(ticket.prs, issue?.isKo ?? false),
       isKo: issue?.isKo ?? false,
     }
   })
+  // The Recette KO search answers new ids: drop its empty card for a moved ticket already shown
+  const withPrs = new Set(withStatus.filter(ticket => ticket.prs.length > 0).map(ticket => ticket.id.toLowerCase()))
+  withStatus.splice(
+    0,
+    withStatus.length,
+    ...withStatus.filter(ticket => ticket.prs.length > 0 || !withPrs.has(ticket.id.toLowerCase())),
+  )
   // A ticket held back only by reviews older than its last arrival in preprod counts as validated
   const heldBack = withStatus.filter(
     ticket => ticket.status === 'pending' && ticket.prs.every(pr => pr.status === 'ok' || pr.blockedSince !== undefined),
@@ -423,10 +438,10 @@ async function prsNotInPreprod($: EngineInterface, tickets: Ticket[]): Promise<S
   return missing
 }
 
-type Issue = { title: string; isKo: boolean }
+type Issue = { id: string; title: string; isKo: boolean }
 
-// YouTrack summary and Recette KO tag by lowercased ticket id; a ticket it
-// cannot read keeps its PR title and is not KO
+// YouTrack current id, summary and Recette KO tag by the lowercased id asked
+// for; a ticket it cannot read keeps its PR title and is not KO
 async function fetchIssues($: EngineInterface, tickets: Ticket[]): Promise<Map<string, Issue>> {
   const ids = tickets.filter(ticket => ticket.url).map(ticket => issueId(ticket.id))
   const issues = new Map<string, Issue>()
@@ -434,10 +449,12 @@ async function fetchIssues($: EngineInterface, tickets: Ticket[]): Promise<Map<s
   const run = await $.process.run(['sh', '-c', YOUTRACK_TITLES, 'sh', ...ids], { timeoutMs: 60_000 })
   for (const line of run.stdout.split('\n')) {
     try {
-      const issue = JSON.parse(line)
-      if (!issue.idReadable) continue
+      const asked = line.slice(0, line.indexOf('\t'))
+      const issue = JSON.parse(line.slice(line.indexOf('\t') + 1))
+      if (!asked || !issue.idReadable) continue
       const tags: { name: string }[] = issue.tags ?? []
-      issues.set(issue.idReadable.toLowerCase(), {
+      issues.set(asked.toLowerCase(), {
+        id: issue.idReadable,
         title: issue.summary,
         isKo: tags.some(tag => tag.name.toLowerCase() === 'recette ko'),
       })
