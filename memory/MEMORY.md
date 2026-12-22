@@ -2,3 +2,4 @@
 - [No package install without confirmation](no-package-install-without-confirmation.md) — always ask before adding/installing any dependency
 - [pr-tracker mod](pr-tracker-mod.md) — PR/ticket side pane mod: location, update steps, status rules
 - [route-timings mod](route-timings-mod.md) — route response-time pane from Traefik logs; needs the local dev-stack override
+- [Branch naming: no ticket id](branch-naming-no-ticket-id.md) — never put the ticket number in a branch name
